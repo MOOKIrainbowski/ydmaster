@@ -4,6 +4,7 @@ import { html, render, on, icon, skeleton, errorBox, toast, confirmDialog, speak
 import { startTest } from '../start.js';
 import { mountPassageStudy } from '../passage-study.js';
 import { mountDictation } from '../dictation.js';
+import { mountCopy } from '../copywrite.js';
 import { sfx, floatText, banner, COMBO_LINES, reportQuest } from '../game.js';
 import { burstAt, reduced } from '../motion.js';
 import { getPref, isKey, keyOf, keyLabel } from '../prefs.js';
@@ -31,8 +32,11 @@ export default {
       <div class="btn-row"><button class="btn btn--ghost" data-flip="${i}">${open ? '앞면 보기' : '뜻 확인'}</button><button class="btn btn--ghost btn--icon" data-speak="${item.term}" aria-label="발음 듣기" title="발음 듣기">${icon('volume')}</button></div></article>`; };
     // 뒤집기는 다시 그리지 않고 클래스만 바꿔야 회전이 보인다. 넘길 때는 진행 방향에서 미끄러져 들어온다.
     let slide = 0, psHost = null, psCleanup = null;
-    // 21(user request): dictation mode replaces the study area while on
-    let dict = false, dictHost = null, dictCleanup = null;
+    // 21/22(user request): dictation and copy (필사) modes replace the study area while on
+    const MODES = { dict: { label: '받아쓰기', icon: 'headphones', mount: mountDictation }, copy: { label: '필사하기', icon: 'pen', mount: mountCopy } };
+    let mode = '', modeHost = null, modeCleanup = null;
+    const setMode = m => { modeCleanup?.(); modeHost = null; modeCleanup = null; mode = m; draw(); };
+    const modeBtn = m => html`<button class="btn btn--ghost btn--icon${mode === m ? ' is-on' : ''}" data-mode="${m}" aria-pressed="${mode === m}" aria-label="${mode === m ? `${MODES[m].label} 끝내기` : MODES[m].label}" title="${mode === m ? `${MODES[m].label} 끝내기` : MODES[m].label}">${icon(MODES[m].icon)}</button>`;
     let deck = [], pos = 0, known = new Set(), again = 0, streak = 0, done = false;
     const resetDeck = () => { deck = set.items.map((_, k) => k); pos = 0; index = 0; known = new Set(); again = 0; streak = 0; done = false; flipped = false; };
     const flashDone = () => html`<div class="flash flash-done reveal">
@@ -67,12 +71,12 @@ export default {
       const items = passage ? set.passage.sentences : set.items;
       render(root, html`<div class="page stack"><section class="section"><div class="section__head"><div><span class="badge">${passage ? '본문' : '단어'} · ${set.visibility === 'public' ? '공개' : set.visibility === 'friends' ? '친구' : '비공개'}</span><h1 class="section__title">${set.title}</h1></div>
         ${isOwner() ? html`<div class="icon-acts"><a class="icon-act" href="#/sets/${set._id}/edit" aria-label="세트 수정" title="세트 수정">${icon('edit', 17)}</a><button class="icon-act icon-act--bad" type="button" data-delete aria-label="세트 삭제" title="세트 삭제">${icon('trash', 17)}</button></div>` : ''}</div>
-        ${set.description ? html`<p class="muted">${set.description}</p>` : ''}<div class="btn-row"><button class="btn btn--primary btn--start btn--icon" data-test aria-label="시험 보기" title="시험 보기">${icon('play', 22)}</button>${wrongN ? html`<button class="btn btn--ghost btn--icon btn--wrong" data-wrong-test aria-label="이 세트 오답 복습 (${wrongN}개)" title="이 세트 오답 복습 (${wrongN}개)">${icon('review', 22)}<span class="btn__count" aria-hidden="true">${wrongN}</span></button>` : ''}${!passage && !dict ? flashBtn() : ''}<button class="btn btn--ghost btn--icon${dict ? ' is-on' : ''}" data-dict aria-pressed="${dict}" aria-label="${dict ? '받아쓰기 끝내기' : '받아쓰기'}" title="${dict ? '받아쓰기 끝내기' : '받아쓰기'}">${icon('headphones')}</button><button class="btn btn--ghost btn--icon btn--fav${set.favorited ? ' is-on' : ''}" data-favorite aria-pressed="${set.favorited ? 'true' : 'false'}" aria-label="${set.favorited ? '즐겨찾기 해제' : '즐겨찾기'}" title="${set.favorited ? '즐겨찾기 해제' : '즐겨찾기'}">${icon('star')}</button><button class="btn btn--ghost btn--icon" data-copy aria-label="내 세트로 복사" title="내 세트로 복사">${icon('copy')}</button><button class="btn btn--ghost btn--icon" data-share aria-label="공유 링크 복사" title="공유 링크 복사">${icon('link')}</button></div>
-      </section><section class="section"><div class="section__head"><h2 class="section__title">${dict ? '받아쓰기 · ' : ''}${passage ? `${items.length}개 문장` : `${items.length}개 단어`}</h2></div>
-        ${dict ? html`<div data-dictation></div>` : passage ? html`<div data-passage-study></div>` : html`<div data-study>${studyContent()}</div>`}</section></div>`);
-      if (dict) {
-        if (!dictHost) { dictHost = document.createElement('div'); dictHost.className = 'dict-host'; dictCleanup = mountDictation(dictHost, set); }
-        $('[data-dictation]', root)?.replaceWith(dictHost);
+        ${set.description ? html`<p class="muted">${set.description}</p>` : ''}<div class="btn-row"><button class="btn btn--primary btn--start btn--icon" data-test aria-label="시험 보기" title="시험 보기">${icon('play', 22)}</button>${wrongN ? html`<button class="btn btn--ghost btn--icon btn--wrong" data-wrong-test aria-label="이 세트 오답 복습 (${wrongN}개)" title="이 세트 오답 복습 (${wrongN}개)">${icon('review', 22)}<span class="btn__count" aria-hidden="true">${wrongN}</span></button>` : ''}${!passage && !mode ? flashBtn() : ''}${modeBtn('copy')}${modeBtn('dict')}<button class="btn btn--ghost btn--icon btn--fav${set.favorited ? ' is-on' : ''}" data-favorite aria-pressed="${set.favorited ? 'true' : 'false'}" aria-label="${set.favorited ? '즐겨찾기 해제' : '즐겨찾기'}" title="${set.favorited ? '즐겨찾기 해제' : '즐겨찾기'}">${icon('star')}</button><button class="btn btn--ghost btn--icon" data-copy aria-label="내 세트로 복사" title="내 세트로 복사">${icon('copy')}</button><button class="btn btn--ghost btn--icon" data-share aria-label="공유 링크 복사" title="공유 링크 복사">${icon('link')}</button></div>
+      </section><section class="section"><div class="section__head"><h2 class="section__title">${mode ? `${MODES[mode].label} · ` : ''}${passage ? `${items.length}개 문장` : `${items.length}개 단어`}</h2></div>
+        ${mode ? html`<div data-mode-host></div>` : passage ? html`<div data-passage-study></div>` : html`<div data-study>${studyContent()}</div>`}</section></div>`);
+      if (mode) {
+        if (!modeHost) { modeHost = document.createElement('div'); modeHost.className = 'dict-host'; modeCleanup = MODES[mode].mount(modeHost, set); }
+        $('[data-mode-host]', root)?.replaceWith(modeHost);
         return;
       }
       // 12: 본문 공부 영역은 처음 한 번만 만들고, 페이지를 다시 그려도 같은 영역(펼친 해석·분석 상태)을 끼워 넣는다
@@ -137,7 +141,7 @@ export default {
       }
     };
     const onKey = e => {
-      if (dict || !flashMode || done || document.querySelector('.modal-backdrop') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (mode || !flashMode || done || document.querySelector('.modal-backdrop') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       if (isKey(e, 'card.next')) { e.preventDefault(); turn(1); }
       else if (isKey(e, 'card.prev')) { e.preventDefault(); turn(-1); }
       else if (isKey(e, 'card.know')) { e.preventDefault(); judge(true); }
@@ -166,7 +170,7 @@ export default {
         drawStudy(); out?.cancel();
         $('[data-study]', root)?.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
       }),
-      on(root, 'click', '[data-dict]', () => { dict = !dict; if (!dict) { dictCleanup?.(); dictHost = null; dictCleanup = null; } draw(); }),
+      on(root, 'click', '[data-mode]', (_e, el) => setMode(mode === el.dataset.mode ? '' : el.dataset.mode)),
       on(root, 'click', '[data-flash-reset]', () => { resetDeck(); drawStudy(); }),
       on(root, 'click', '[data-know]', () => judge(true)),
       on(root, 'click', '[data-again]', () => judge(false)),
@@ -174,6 +178,6 @@ export default {
       on(root, 'click', '[data-prev]', () => turn(-1)),
       on(root, 'click', '[data-speak]', (_e, el) => speak(el.dataset.speak, undefined, el)), // 18: 읽는 중엔 정지 버튼
       on(root, 'click', '[data-delete]', async () => { if (!await confirmDialog('이 세트를 삭제하면 되돌릴 수 없습니다.', { danger: true, ok: '세트 삭제' })) return; try { await api.del(`/sets/${id}`); toast('세트를 삭제했어요.', 'ok'); location.hash = '#/explore?scope=mine'; } catch (e) { toast(e.message, 'bad'); } })];
-    return () => { offs.forEach(fn => fn()); document.removeEventListener('keydown', onKey); psCleanup?.(); dictCleanup?.(); };
+    return () => { offs.forEach(fn => fn()); document.removeEventListener('keydown', onKey); psCleanup?.(); modeCleanup?.(); };
   },
 };

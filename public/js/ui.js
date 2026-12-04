@@ -168,6 +168,7 @@ const ICONS = {
   spell: 'M4 16 8 6l4 10M5.5 12.5h5M14 15l2.5 2.5L21 12', // 21: spell check
   broom: 'M14 4l-4 8M6 13h8l2 7H4zM8 20v-3m4 3v-3', // 21: tidy
   headphones: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v6H4zm13 0h3v6h-3z', // 21: dictation
+  pen: 'M15 4l5 5L9 20H4v-5zM13 6l5 5M4 21h16', // 22: copy mode
 };
 export function icon(name, size = 20) {
   return raw(`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`);
