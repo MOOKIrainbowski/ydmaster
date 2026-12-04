@@ -163,6 +163,11 @@ const ICONS = {
   focus: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8', // 18: 한 문장씩
   review: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4M9.5 9.5l5 5m0-5-5 5',
   arrowUpDown: 'M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', // 21: editor side nav
+  redo: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  spell: 'M4 16 8 6l4 10M5.5 12.5h5M14 15l2.5 2.5L21 12', // 21: spell check
+  broom: 'M14 4l-4 8M6 13h8l2 7H4zM8 20v-3m4 3v-3', // 21: tidy
+  headphones: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v6H4zm13 0h3v6h-3z', // 21: dictation
 };
 export function icon(name, size = 20) {
   return raw(`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`);
@@ -222,12 +227,12 @@ export function stopSpeak() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   unmark();
 }
-export function speak(text, lang, el) {
+export function speak(text, lang, el, rate) {
   if (!('speechSynthesis' in window)) return false;
   if (el && speakingEl === el) { stopSpeak(); return true; } // 정지 버튼을 누름
   speechSynthesis.cancel(); unmark();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang || getPref('voiceLang'); u.rate = voiceRate();
+  u.lang = lang || getPref('voiceLang'); u.rate = rate || voiceRate();
   if (el) { mark(el); u.onend = u.onerror = () => { if (speakingEl === el) unmark(); }; }
   speechSynthesis.speak(u);
   return true;
