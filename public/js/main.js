@@ -29,6 +29,7 @@ const TABS = [
   { href: '#/wrong', label: '오답', icon: 'target', match: ['wrong'] },
   { href: '#/ranking', label: '랭킹', icon: 'trophy', match: ['ranking'] },
 ];
+// 22(user request: odd phone tab bar): the phone tab bar shows the same 5 buttons; profile is the top bar avatar (mobile.css).
 // 19(사용자 요청: 메인 버튼은 세트 만들기 포함 5개, 가장 중요한 것으로): 홈 · 둘러보기 · 세트 만들기 · 오답 · 랭킹 = 공부의 흐름(고르기 → 만들기 → 복습 → 경쟁).
 //   공지사항은 서브 버튼으로 돌려보냄. 퀘스트는 서브 버튼(누르면 창).
 const ME = { href: '#/me', label: '내 정보', icon: 'user', match: ['me', 'history', 'profile-edit', 'settings'] };
@@ -101,7 +102,7 @@ function shell(active, mod = {}) {
       : active === 'login' ? '' : html`<div class="topbar__guest"><a class="topbar__help topbar__settings" href="#/settings" aria-label="설정" title="설정">${icon('settings', 20)}</a><a class="btn btn--ghost btn--sm" href="#/login">로그인</a><a class="btn btn--primary btn--sm" href="#/login?tab=register">무료로 시작</a></div>`}
     </header>
     <main class="main" id="main" tabindex="-1"></main>
-    ${u ? html`<nav class="tabbar glass" aria-label="주요 메뉴">${[...TABS, ME].map((t, i) => tabItem(t, i, active, 'tabbar', 24))}</nav>` : ''}`);
+    ${u ? html`<nav class="tabbar glass" aria-label="주요 메뉴">${TABS.map((t, i) => tabItem(t, i, active, 'tabbar', 24))}</nav>` : ''}`);
   app.classList.toggle('app--focus', !!mod.focus);
   app.classList.toggle('app--guest', !u);
   app.classList.toggle('app--landing', active === 'landing');

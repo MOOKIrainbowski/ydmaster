@@ -1,0 +1,72 @@
+/* 22(user request): phone-only design. Loaded with media="(max-width: 768px)" after app.css, so every rule here
+   overrides the desktop layout on phones only. Desktop files stay untouched for phones' sake. */
+
+/* ── Bottom tab bar: the 5 main buttons (home · explore · create · wrong · ranking), create raised in the middle.
+      Profile moved to the top bar avatar on phones (the bar used to hold 6 items in a 7-column grid). ── */
+.tabbar { display: flex; align-items: center; justify-content: space-around; min-height: 64px; padding: 6px 8px; overflow: visible; }
+.tabbar__item { flex: 1 1 0; min-width: 0; min-height: 52px; border-radius: 16px; }
+.tabbar__item.is-active { color: var(--accent-ink); }
+.tabbar__item .tabbar__pill { inset: 6px 14%; border-radius: 14px; background: var(--accent-soft); box-shadow: none; }
+.tabbar__item.is-active::after { position: absolute; bottom: 2px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--hot); content: ""; transform: translateX(-50%); }
+.tabbar__item.is-create { flex: 0 0 64px; }
+.tabbar__item.is-create .tabbar__ic { width: 54px; height: 54px; margin-top: -26px; border: 4px solid var(--bg); border-radius: 50%; box-shadow: var(--shadow-glow); }
+.tabbar__item.is-create .tabbar__pill, .tabbar__item.is-create::after { display: none; }
+.topbar__me { display: inline-flex; min-width: 40px; min-height: 40px; margin-left: 2px; padding: 2px; }
+.topbar__me.is-active { box-shadow: 0 0 0 2px var(--accent); }
+.topbar__me .avatar { width: 32px !important; height: 32px !important; }
+.topbar__right { display: flex; min-width: 0; align-items: center; margin-left: auto; }
+.topbar__tools { gap: 0; }
+
+/* ── Page rhythm: smaller titles and section gaps ── */
+.section__title { font-size: 20px; }
+h1.section__title, .page > h1 { font-size: 24px; }
+.flash__keys, .field__hint kbd { display: none; } /* keyboard shortcuts mean nothing on a touch screen */
+
+/* ── Home: compact hero, stats as one 3-up strip instead of three full-width desktop bento cells ── */
+.bento { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bento__cell.result-hero { grid-column: 1 / -1; min-height: 0; gap: 6px; padding: 20px 18px; }
+.bento__cell.result-hero h1 { font-size: 24px; }
+.bento__cell.result-hero .btn-row { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bento__cell.result-hero .btn-row .btn { width: 100%; padding-inline: 10px; }
+.bento__cell.result-hero .lvbar__title { font-size: 13px; }
+.bento__cell.result-hero .lvbar__badge { width: 44px; height: 44px; border-radius: 13px; }
+.bento__cell:not(.result-hero) { grid-column: span 1; min-height: 0; align-items: center; gap: 2px; padding: 12px 6px; text-align: center; }
+.bento__cell:not(.result-hero) .metric__icon { width: 32px; height: 32px; border-radius: 10px; }
+.bento__cell:not(.result-hero) .metric__icon svg { width: 18px; height: 18px; }
+.bento__cell > .metric { margin-top: 4px; font-size: 26px; }
+.bento__cell .metric__label { margin: 0; font-size: 12px; line-height: 1.3; }
+.bento__cell > .metric__help { display: none; }
+
+/* ── Set cards: denser list rows ── */
+.set-grid { gap: 10px; }
+.set-card { gap: 6px; padding: 14px; }
+.set-card .kind-tile { width: 40px; height: 40px; }
+.set-card__description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+
+/* ── Explore: search bar + two selects on one line, no form labels ── */
+.explore-controls { display: grid; grid-template-columns: 1fr 1fr 48px; gap: 8px; padding: 10px; }
+.explore-controls > .field:first-child { grid-column: 1 / -1; }
+.explore-controls .field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.explore-controls .input, .explore-controls .select { min-height: 46px; }
+.explore-controls > .btn { align-self: stretch; width: 48px; min-height: 46px; }
+
+/* ── Set page: action buttons as an even row that never wraps into a ragged second line ── */
+.section__head + .btn-row, .section > .btn-row:has(> [data-test]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px; }
+.section > .btn-row:has(> [data-test]) > .btn--icon { width: 100%; min-width: 0; height: 48px; }
+
+/* ── Ranking: full-width segmented filters, lower podium ── */
+.rank-filters { display: grid; gap: 8px; }
+.rank-filters .seg { display: grid; grid-template-columns: 1fr 1fr; }
+.rank-filters .seg__opt { min-width: 0; }
+.podium-step--1 .podium-step__block { height: 120px; }
+.podium-step--2 .podium-step__block { height: 100px; }
+.podium-step--3 .podium-step__block { height: 86px; }
+
+/* ── Profile: four stats in one row ── */
+.stat-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stat-row > div { padding: 8px 4px; text-align: center; }
+.stat-row dt { font-size: 11px; } .stat-row dd { font-size: 18px; }
+
+/* ── Copy mode (22) ── */
+.copy__target { font-size: 22px; }
+.copy__input { font-size: 18px; }
