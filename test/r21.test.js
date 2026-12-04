@@ -47,3 +47,13 @@ test('pairSentences: a missing Korean sentence is not hidden by splitting at a b
   const r = pairSentences('I like apples. They are red. 1. We eat them. My brother likes bananas.', '나는 사과를\n좋아한다. 그것들은 빨갛다.\n1. 우리는 매일 그것을 먹는다.');
   assert.deepEqual(r.map(x => x.ko), ['나는 사과를 좋아한다.', '그것들은 빨갛다.', '1. 우리는 매일 그것을 먹는다.', '']);
 });
+
+test('compareCopy (22): live letter states, curly quotes and extra spaces tolerated', async () => {
+  const { compareCopy } = await import('../public/js/copywrite.js');
+  const r = compareCopy('It’s fine.', "It'x");
+  assert.deepEqual(r.letters.slice(0, 5).map(l => l.st), ['ok', 'ok', 'ok', 'bad', 'cur']);
+  assert.equal(r.wrong, 1); assert.equal(r.done, false);
+  assert.equal(compareCopy('It’s  fine.', "It's fine. ").done, true);
+  assert.equal(compareCopy('cat', 'cats').wrong, 1, 'extra letters count as wrong');
+  assert.equal(compareCopy('Cat', 'cat').done, false, 'copying is case-sensitive');
+});
