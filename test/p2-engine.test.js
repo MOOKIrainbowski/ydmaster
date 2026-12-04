@@ -135,3 +135,12 @@ test('객관식 보기가 1개뿐이면 문항을 만들지 않음(I-059)', () =
   const one = { items: [{ set: 's', item: { _id: 'x', term: 'solo', meaning: '혼자' } }], pool: [{ set: 's', term: 'solo', meaning: '혼자' }] };
   assert.throws(() => buildQuestions('mc_meaning', one, 5), /2개 이상/);
 });
+
+// 21: Korean pairing follows the English count; PDF line breaks and list numbers no longer shift pairs
+test('pairSentences: broken Korean lines and list numbers stay aligned', () => {
+  const r = pairSentences('I like apples. They are red. 1. We eat them daily.', '나는 사과를\n좋아한다. 그것들은 빨갛다.\n1. 우리는 매일 그것을 먹는다.');
+  assert.deepEqual(r.map(x => x.ko), ['나는 사과를 좋아한다.', '그것들은 빨갛다.', '1. 우리는 매일 그것을 먹는다.']);
+  assert.equal(r[2].en, '1. We eat them daily.');
+  assert.deepEqual(pairSentences('It is ok. We go.', '가. 나.').map(x => x.ko), ['가.', '나.'], 'one line with two sentences');
+  assert.deepEqual(pairSentences('It is ok. We go.', '가 나 다.\n라 마.').map(x => x.ko), ['가 나 다.', '라 마.'], 'clean lines kept');
+});

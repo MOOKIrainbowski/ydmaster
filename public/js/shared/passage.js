@@ -112,6 +112,7 @@ export function splitSentences(text) {
     while (j + 1 < src.length && /[.!?…"'”’)\]]/.test(src[j + 1])) j++;
     const next = src.slice(j + 1);
     if (next && !/^\s/.test(next)) { i = j; continue; }          // 3.5, U.S.A 처럼 바로 붙은 글자
+    if (c === '.' && /^\s*\(?\d{1,3}$/.test(src.slice(start, i))) { i = j; continue; } // 21: "1. " list number
     if (c === '.') {
       const word = (src.slice(start, i).match(/([\p{L}.]+)$/u) || [])[1] || '';
       const w = word.toLowerCase();
@@ -129,18 +130,36 @@ export function splitSentences(text) {
 }
 
 // 영문·한글 문단을 문장 단위로 짝짓기. 개수가 다르면 남는 쪽은 빈 문자열(편집기에서 사람이 맞춤).
+// 21: the Korean side is split the way that best matches the English sentence count (line breaks from a PDF copy
+// used to shift every pair after the first broken line).
 export function pairSentences(enText, koText) {
   const en = splitSentences(enText);
-  const ko = splitKorean(koText);
+  const ko = splitKorean(koText, en.length);
   const n = Math.max(en.length, ko.length);
   return Array.from({ length: n }, (_, i) => ({ en: en[i] || '', ko: ko[i] || '' }));
 }
 
-// 한글 해석은 줄 단위가 우선(교재 해석은 보통 문장마다 줄바꿈), 한 줄이면 마침표로 나눈다.
-export function splitKorean(text) {
-  const src = String(text ?? '').trim();
+// Korean sentence ends: . ! ? 。 … optionally followed by a closing quote/bracket, then whitespace.
+const KO_END = /(?<=[.!?。…]["'”’)\]]?)\s+/;
+// "1." / "(2)" / "①" alone is a list number, not a sentence: glue it to the next piece.
+const glueNumbers = parts => parts.reduce((out, p) => {
+  if (out.length && /^(\(?\d{1,3}[.)]|[①-⑳])$/.test(out[out.length - 1])) out[out.length - 1] += ` ${p}`; else out.push(p);
+  return out;
+}, []);
+const koSentences = text => glueNumbers(text.split(KO_END).map(s => s.trim()).filter(Boolean));
+
+// 한글 해석 나누기. want(영어 문장 수)를 주면 줄 단위 · 줄마다 문장 단위 · 줄바꿈 무시 문장 단위 중
+// 개수가 가장 가까운 것을 고른다(같으면 줄 단위 우선 — 교재 해석은 보통 문장마다 줄바꿈). 문장 중간에서 끊긴 줄이 있으면 문장부호로만 나눈다.
+export function splitKorean(text, want = 0) {
+  const src = String(text ?? '').replace(/\r\n?/g, '\n').trim();
   if (!src) return [];
   const lines = src.split(/\n+/).map(s => s.trim()).filter(Boolean);
-  if (lines.length > 1) return lines;
-  return src.split(/(?<=[.!?。])\s+/).map(s => s.trim()).filter(Boolean);
+  const joined = koSentences(src.replace(/\s*\n\s*/g, ' '));
+  if (!want) return lines.length > 1 ? lines : joined;
+  const perLine = lines.flatMap(koSentences);
+  // some lines stop mid-sentence (PDF copy) → line breaks are not sentence breaks, split by punctuation only.
+  // (no line ends with punctuation at all → the lines are the only sentence signal)
+  const ends = lines.filter(l => /[.!?。…"'”’)\]]$/.test(l)).length;
+  if (ends && ends < lines.length) return joined;
+  return [lines, perLine].reduce((best, c) => (Math.abs(c.length - want) < Math.abs(best.length - want) ? c : best));
 }
