@@ -17,7 +17,9 @@ export default {
     setUser(null, query.token);
     try {
       const r = await api.get('/auth/me');
-      location.replace('#/');
+      // 23: a social account made in the last day that hasn't answered the sign-up survey goes there first
+      const fresh = !r.user.surveyDone && Date.now() - new Date(r.user.createdAt) < 864e5;
+      location.replace(fresh ? '#/welcome' : '#/');
       setUser(r.user);
       toast(`${r.user.username}님, 반가워요!`, 'ok');
     } catch (e) {

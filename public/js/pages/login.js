@@ -183,7 +183,7 @@ export default {
             } else if (kind === 'verify') {
               const r = await api.post('/auth/verify-code', { token: current()?.token, code: String(data.code).trim() });
               pending.clear();
-              await signIn(r.user, r.token, '/');
+              await signIn(r.user, r.token, '/welcome'); // 23: sign-up survey → sample sets
               toast('가입을 환영해요!', 'ok');
             } else if (kind === 'forgot') {
               const r = await api.post('/auth/forgot-password', data);

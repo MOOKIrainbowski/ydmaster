@@ -70,3 +70,13 @@ h1.section__title, .page > h1 { font-size: 24px; }
 /* ── Copy mode (22) ── */
 .copy__target { font-size: 22px; }
 .copy__input { font-size: 18px; }
+
+/* ── Sign-up survey (23): options as an even 3-column grid ── */
+.welcome { min-height: 0; }
+.welcome__card { padding: 22px 16px; }
+.welcome__mascot { width: 72px; height: 72px; }
+.welcome__opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.welcome__opts .seg__opt { min-width: 0; }
+.welcome__opts .seg__opt > span { min-height: 44px; padding: 4px 6px; font-size: 14px; }
+.welcome__actions { display: grid; width: 100%; grid-template-columns: 1fr 1.4fr; }
+.welcome__actions:has(> :only-child) { grid-template-columns: 1fr; }
