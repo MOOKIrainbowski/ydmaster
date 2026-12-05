@@ -8,6 +8,8 @@ import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import { mountLearn, avatarUrl, bannerUrl, toSet, PUBLIC_SET, PUBLIC_USER, AVATAR_PICK, userCard } from './learn.js';
 import { DEFAULT_COSMETICS, TITLE_ITEMS } from './game.js';
+import { sampleSets } from './samples.js';
+import { validSurvey, sampleTier } from '../public/js/shared/survey.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -197,6 +199,7 @@ const UserSchema = new mongoose.Schema({
   // 10 알림: 이미 알린 업적·레벨(없으면 첫 계산 때 조용히 채움)
   achSeen: { type: [String], default: undefined }, levelSeen: { type: Number, default: 1 },
   recentSet: { type: mongoose.Schema.Types.ObjectId, default: undefined }, // 14: 가장 최근에 공부한 세트(홈 '오늘의 학습')
+  survey: { age: String, source: String, purpose: String, at: Date }, // 23: sign-up survey (answered once)
   cosmetics: { color: { type: String, default: 'rose' }, frame: { type: String, default: 'none' }, border: { type: String, default: 'none' }, effect: { type: String, default: 'none' }, title: { type: String, default: '' } },
   createdAt: { type: Date, default: Date.now }
 });
@@ -796,9 +799,29 @@ app.get('/api/auth/me', auth, async (req, res) => {
         avatarUrl: avatarUrl(u), bannerUrl: bannerUrl(u), loginType: req.user.loginType,
         hasPassword: !!(await User.exists({ _id: req.user._id, password: { $nin: ['', null] } })),
         cosmetics: cosmeticsView(req.user.cosmetics),
+        surveyDone: !!req.user.survey?.at,
       }
     });
   } catch (e) { console.error('auth/me error:', e.message); res.status(500).json({ message: '서버 오류가 발생했습니다.' }); }
+});
+
+// 23(user request): sign-up survey → saved once, then 3 private sample vocab sets that fit the answers.
+// The conditional update makes it idempotent: a second call (double click, two tabs) creates nothing.
+app.post('/api/onboarding/survey', auth, async (req, res) => {
+  const s = { age: String(req.body?.age || ''), source: String(req.body?.source || ''), purpose: String(req.body?.purpose || '') };
+  if (!validSurvey(s)) return res.status(400).json({ message: '설문 항목을 모두 골라주세요.' });
+  let won = null;
+  try {
+    won = await User.findOneAndUpdate({ _id: req.user._id, 'survey.at': { $exists: false } }, { $set: { survey: { ...s, at: new Date() } } });
+    if (!won) return res.status(409).json({ message: '이미 설문에 답했어요.' });
+    const now = new Date();
+    const docs = await Test.insertMany(sampleSets(sampleTier(s.age, s.purpose)).map(x => ({ ...x, author: req.user._id, visibility: 'private', createdAt: now, updatedAt: now })));
+    res.json({ sets: docs.map(d => ({ _id: d._id, title: d.title, count: d.items.length })) });
+  } catch (e) {
+    // sets were not created → let the user answer again instead of losing the samples
+    if (won) await User.updateOne({ _id: req.user._id }, { $unset: { survey: 1 } }).catch(() => {});
+    console.error('onboarding/survey error:', e.message); res.status(500).json({ message: '서버 오류가 발생했습니다.' });
+  }
 });
 
 app.put('/api/auth/profile', auth, async (req, res) => {
