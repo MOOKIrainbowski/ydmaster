@@ -41,13 +41,12 @@ export function mountCopy(host, set) {
         <label class="dict__toggle"><input type="checkbox" data-copy-hide ${hideLast ? 'checked' : ''}>마지막엔 가리고 쓰기</label></div>
       <div class="flash__progress"><i style="--p:${(pos + (round - 1) / reps) / all.length}"></i></div>
       <div class="copy__card${hidden() ? ' is-hidden' : ''}">
+        <input class="copy__ghost" data-copy-input lang="en" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="따라 쓰기: ${it.text}" value="${typed}">
         <p class="copy__target" lang="en" data-copy-target aria-label="${it.text}">${targetView(r)}</p>
         ${it.ex ? html`<p class="copy__ex" lang="en">${it.ex}</p>` : ''}<p class="copy__sub">${it.sub}</p>
         <div class="copy__acts"><button type="button" class="btn btn--ghost btn--sm btn--icon" data-copy-say aria-label="발음 듣기" title="발음 듣기">${icon('volume', 18)}</button>${hidden() ? html`<button type="button" class="btn btn--ghost btn--sm" data-copy-peek>${icon('eye', 16)}잠깐 보기</button>` : ''}</div>
       </div>
-      ${passage ? html`<textarea class="input copy__input" rows="3" data-copy-input lang="en" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="따라 쓰기" placeholder="위 문장을 한 글자씩 그대로 따라 써 보세요">${typed}</textarea>`
-        : html`<input class="input copy__input" data-copy-input lang="en" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="따라 쓰기" placeholder="위 단어를 그대로 따라 써 보세요" value="${typed}">`}
-      <div class="copy__foot"><span class="muted" data-copy-status aria-live="polite">${status(r)}</span><button type="button" class="btn btn--ghost btn--sm" data-copy-skip>건너뛰기</button></div>
+      <div class="copy__foot"><span class="muted" data-copy-status aria-live="polite">${typed ? status(r) : '칸을 누르고 회색 글자를 그대로 따라 쳐 보세요'}</span><button type="button" class="btn btn--ghost btn--sm" data-copy-skip>건너뛰기</button></div>
     </div>`);
     const input = $('[data-copy-input]', host);
     input?.focus({ preventScroll: true });
