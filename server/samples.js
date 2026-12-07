@@ -39,10 +39,13 @@ const DECKS = {
 };
 
 // → 3 set bodies ready for Test.create (author/visibility added by the caller).
+export const SAMPLE_DESC = '가입 설문에 맞춰 넣어 드린 샘플 세트예요. 자유롭게 고치거나 지워도 돼요.';
+// 26(user request): sample sets are not the user's own work → sample: true keeps them out of set achievements,
+// quests and stats, and they stay private (server/learn.js).
 export function sampleSets({ tier, label }) {
   return (DECKS[tier] || []).map(([sub, words], i) => ({
     title: `${label} 필수 단어 ${'①②③'[i]} ${sub}`,
-    description: '가입 설문에 맞춰 넣어 드린 샘플 세트예요. 자유롭게 고치거나 지워도 돼요.',
+    description: SAMPLE_DESC, sample: true,
     kind: 'vocab', tags: ['샘플', label],
     items: words.split('|').map(pair => { const [term, meaning] = pair.split('='); return { term, meaning, example: '', exampleKo: '' }; }),
   }));

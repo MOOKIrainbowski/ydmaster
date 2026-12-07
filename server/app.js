@@ -8,7 +8,7 @@ import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import { mountLearn, avatarUrl, bannerUrl, toSet, PUBLIC_SET, PUBLIC_USER, AVATAR_PICK, userCard } from './learn.js';
 import { DEFAULT_COSMETICS, TITLE_ITEMS } from './game.js';
-import { sampleSets } from './samples.js';
+import { sampleSets, SAMPLE_DESC } from './samples.js';
 import { validSurvey, sampleTier } from '../public/js/shared/survey.js';
 
 const app = express();
@@ -41,12 +41,18 @@ app.get('/api/health', async (req, res) => {
 
 // ==================== DB 연결 (서버리스: 인스턴스당 1회, 전역 캐시) ====================
 let dbPromise = null;
+// 26: sample sets handed out before the sample flag existed (2026-12-05 onwards) carry the fixed sample description.
+// ponytail: one updateMany per cold start (a no-op once marked); drop it after all old samples are flagged.
+function markSamples() {
+  return mongoose.model('Test').updateMany({ description: SAMPLE_DESC, sample: { $exists: false } }, { $set: { sample: true } }).catch(e => console.error('markSamples:', e.message));
+}
 export function connectDB() {
   if (mongoose.connection.readyState === 1) return Promise.resolve();
   if (!dbPromise) {
     const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/ydmaster';
     dbPromise = mongoose.connect(uri, { serverSelectionTimeoutMS: 8000, maxPoolSize: 5 })
       .then(() => ensureAdmins())
+      .then(() => markSamples())
       .catch(err => { dbPromise = null; throw err; });
   }
   return dbPromise;
@@ -251,6 +257,7 @@ const TestSchema = new mongoose.Schema({
   tags: [String],
   playCount: { type: Number, default: 0 },
   favoriteCount: { type: Number, default: 0 },
+  sample: { type: Boolean }, // 26: sign-up sample set (not the user's own work) — excluded from set achievements and stats
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -1453,7 +1460,7 @@ app.get('/api/admin/stats/chart', adminAuth, async (req, res) => {
 
     // 날짜별 테스트 생성 횟수
     const testAgg = await Test.aggregate([
-      { $match: { createdAt: { $gte: since } } },
+      { $match: { createdAt: { $gte: since }, sample: { $ne: true } } },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: '+09:00' } },

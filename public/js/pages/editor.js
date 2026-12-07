@@ -67,7 +67,7 @@ export default {
     // 임시저장(02 D10): 새 세트는 'new', 수정은 세트 id 로 구분. baseUpdatedAt = 불러온 서버 세트의 수정 시각(충돌 안내용)
     // 새 세트는 탭마다 따로 저장(두 탭에서 동시에 만들어도 덮어쓰지 않게, Codex 리뷰 G-R #2)
     const draftId = setId || `new:${tabId()}`;
-    let baseUpdatedAt = null, pendingDraft = null, lastSaved = '', adoptFrom = null;
+    let baseUpdatedAt = null, pendingDraft = null, lastSaved = '', adoptFrom = null, isSample = false; // 26: sign-up sample sets stay private
     // 21: undo/redo history (whole-editor snapshots) · issue highlight mode · help box
     let past = [], future = [], lastTyping = 0, checking = false;
     // 24: spell-check findings [{ i, field, bad, fixes, msg }]; shown until the cell no longer contains the word
@@ -195,7 +195,7 @@ export default {
         <div class="erows">${passage ? html`<div class="erow erow--passage erow--head" aria-hidden="true"><span>#</span><span>영어 문장 · 단어를 누르면 핵심 표현</span><span>한국어 해석</span><span></span></div>${sentenceRows(flags)}`
           : html`<div class="erow erow--head" aria-hidden="true"><span>#</span><span>영어 단어</span><span>뜻</span><span>예문 (선택)</span><span>예문 해석 (선택)</span><span></span></div>${vocabRows(flags)}`}</div>
         <button class="btn btn--ghost btn--add btn--icon" type="button" data-tool="add" aria-label="${passage ? '문장 추가' : '단어 추가'}" title="${passage ? '문장 추가' : '단어 추가'}">${icon('plus', 22)}</button>`)}
-      ${step(3, '공개 설정', '', html`<div class="field-row"><label class="field"><span class="field__label">공개 범위</span><select class="select" name="visibility"><option value="private" ${visibility === 'private' ? 'selected' : ''}>비공개 — 나만 보기</option><option value="friends" ${visibility === 'friends' ? 'selected' : ''}>친구 — 친구만 보기</option><option value="public" ${visibility === 'public' ? 'selected' : ''}>공개 — 누구나 검색</option></select></label><label class="field"><span class="field__label">태그 (쉼표로 구분)</span><input class="input" name="tags" value="${tags}" maxlength="220" placeholder="예: 고1, 3과"></label></div>`)}
+      ${step(3, '공개 설정', '', html`<div class="field-row"><label class="field"><span class="field__label">공개 범위</span>${isSample ? html`<select class="select" name="visibility"><option value="private" selected>비공개 — 나만 보기</option></select><span class="field__hint">가입할 때 받은 샘플 세트는 공개할 수 없고, 세트 업적에도 세지 않아요.</span>` : html`<select class="select" name="visibility"><option value="private" ${visibility === 'private' ? 'selected' : ''}>비공개 — 나만 보기</option><option value="friends" ${visibility === 'friends' ? 'selected' : ''}>친구 — 친구만 보기</option><option value="public" ${visibility === 'public' ? 'selected' : ''}>공개 — 누구나 검색</option></select>`}</label><label class="field"><span class="field__label">태그 (쉼표로 구분)</span><input class="input" name="tags" value="${tags}" maxlength="220" placeholder="예: 고1, 3과"></label></div>`)}
       <div class="editor-bar" data-bar>
         <button type="button" class="btn btn--ghost btn--sm btn--icon" data-tool="undo" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)">${icon('undo', 18)}</button><button type="button" class="btn btn--ghost btn--sm btn--icon" data-tool="redo" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)">${icon('redo', 18)}</button>
         <span class="editor-bar__status" data-bar-status aria-live="polite"></span>
@@ -284,7 +284,7 @@ export default {
       try {
         const s = await api.get(`/sets/${encodeURIComponent(setId)}`);
         if (!ctx.isCurrent()) return;
-        baseUpdatedAt = s.updatedAt || null;
+        baseUpdatedAt = s.updatedAt || null; isSample = !!s.sample;
         kind = s.kind; title = s.title; description = s.description || ''; visibility = s.visibility; tags = (s.tags || []).join(', ');
         items = kind === 'vocab' ? s.items.map(x => ({ ...x })) : s.passage.sentences.map(x => ({ ...x })); passageSource = s.passage?.source || '';
       } catch (e) { if (ctx.isCurrent()) render(root, html`<div class="page">${errorBox(e.message)}</div>`); return; }

@@ -82,7 +82,7 @@ export function toSet(doc) {
     createdAt: d.createdAt, updatedAt: d.updatedAt || d.createdAt,
     items: kind === 'vocab' ? items : undefined,
     passage: kind === 'passage' ? { source: d.passage?.source || '', sentences: d.passage?.sentences || [] } : undefined,
-    legacy: !d.kind,
+    legacy: !d.kind, sample: !!d.sample,
   };
 }
 const countOf = s => (s.kind === 'passage' ? s.passage.sentences.length : s.items.length);
@@ -108,7 +108,7 @@ function summary(s, user) {
   return {
     _id: s._id, title: s.title, description: s.description, kind: s.kind, visibility: s.visibility, tags: s.tags,
     count: countOf(s), author: a, playCount: s.playCount, favoriteCount: s.favoriteCount,
-    favorited: !!user && (user.favorites || []).some(f => String(f) === String(s._id)), updatedAt: s.updatedAt,
+    favorited: !!user && (user.favorites || []).some(f => String(f) === String(s._id)), updatedAt: s.updatedAt, sample: s.sample || undefined,
   };
 }
 const full = (s, user) => ({ ...summary(s, user), items: s.items, passage: s.passage, legacy: s.legacy || undefined });
@@ -233,6 +233,7 @@ export function mountLearn(app, { auth, User, Test, Result, WrongNote, rateLimit
     if (String(doc.author) !== String(req.user._id)) return res.status(403).json({ message: '수정 권한이 없습니다.' });
     const input = parseSetInput(req.body, toSet(doc).kind);
     if (typeof input === 'string') return res.status(400).json({ message: input });
+    if (doc.sample && input.visibility !== 'private') return res.status(400).json({ message: '샘플 세트는 공개할 수 없어요. 직접 만든 세트만 공개할 수 있어요.' });
     const updated = await Test.findByIdAndUpdate(doc._id, { $set: { ...input, updatedAt: new Date() }, $unset: LEGACY_UNSET }, { new: true }).populate({ path: 'author', select: PUBLIC_USER });
     res.json(full(toSet(updated), req.user));
   }));
@@ -273,7 +274,8 @@ export function mountLearn(app, { auth, User, Test, Result, WrongNote, rateLimit
     const input = parseSetInput({ ...s, title: `${s.title} (사본)`.slice(0, 100), visibility: 'private',
       items: s.items?.map(({ _id, ...x }) => x), passage: s.passage && { ...s.passage, sentences: s.passage.sentences.map(({ _id, ...x }) => x) } });
     if (typeof input === 'string') return res.status(400).json({ message: '이 세트는 복사할 수 없습니다: ' + input });
-    const doc = await Test.create({ ...input, author: req.user._id, updatedAt: new Date() });
+    // 26: a copy of a sample set is still a sample (copying must not turn it into the user's own work)
+    const doc = await Test.create({ ...input, ...(s.sample ? { sample: true } : {}), author: req.user._id, updatedAt: new Date() });
     await doc.populate({ path: 'author', select: PUBLIC_USER });
     res.status(201).json(full(toSet(doc), req.user));
   }));
@@ -482,8 +484,8 @@ export function mountLearn(app, { auth, User, Test, Result, WrongNote, rateLimit
     const today = kstDayStart(), week = weekStartKST();
     const [user, sets, publicSets, attempts, wrongCount, days, resAgg, modes, learned, cleared, wrongReviews, claims, todayModes, weekModes, todayReviews, weekReviews] = await Promise.all([
       User.findById(uid).select('friends avatarImage achSeen levelSeen').lean(),
-      Test.countDocuments({ author: uid }),
-      Test.countDocuments({ author: uid, ...PUBLIC_SET }),
+      Test.countDocuments({ author: uid, sample: { $ne: true } }), // 26: sign-up samples are not the user's own sets
+      Test.countDocuments({ author: uid, sample: { $ne: true }, ...PUBLIC_SET }),
       Result.countDocuments({ user: uid }),
       ItemStat.countDocuments({ user: uid, wrong: { $gt: 0 }, streak: { $lt: 2 } }),
       Result.aggregate([
