@@ -9,11 +9,13 @@ import { sfx } from './game.js';
 // Copying is exact except for things a keyboard can't easily type: curly quotes/dashes and repeated spaces.
 const canon = s => String(s || '').normalize('NFKC').replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"').replace(/[‐-―]/g, '-').replace(/\s+/g, ' ');
 // Per-letter state of `typed` against `target`: [{ ch, st: 'ok'|'bad'|'cur'|'' }] plus done/wrong counts.
-export function compareCopy(target, typed) {
+// fold: ignore letter case (dictation — the learner cannot hear capitals).
+export function compareCopy(target, typed, fold = false) {
+  const f = s => (fold ? s.toLowerCase() : s);
   const t = canon(target).trim(), y = canon(typed).replace(/^\s+/, '');
-  const letters = [...t].map((ch, i) => ({ ch, st: i < y.length ? (y[i] === ch ? 'ok' : 'bad') : i === y.length ? 'cur' : '' }));
+  const letters = [...t].map((ch, i) => ({ ch, st: i < y.length ? (f(y[i]) === f(ch) ? 'ok' : 'bad') : i === y.length ? 'cur' : '' }));
   const wrong = letters.filter(l => l.st === 'bad').length + Math.max(0, y.length - t.length);
-  return { letters, wrong, typed: Math.min(y.length, t.length), total: t.length, done: y.trimEnd() === t };
+  return { letters, wrong, typed: Math.min(y.length, t.length), total: t.length, done: f(y.trimEnd()) === f(t) };
 }
 
 export function mountCopy(host, set) {

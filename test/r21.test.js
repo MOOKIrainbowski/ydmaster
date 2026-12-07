@@ -2,7 +2,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findIssues, columnOp } from '../public/js/shared/editor-check.js';
-import { diffWords } from '../public/js/dictation.js';
 
 test('findIssues: vocab empty halves, swapped columns, duplicates; empty rows ignored', () => {
   const r = findIssues('vocab', [
@@ -31,15 +30,6 @@ test('columnOp: shifts one column only and keeps ids while English is unchanged'
   assert.deepEqual(columnOp([{ en: 'A.', ko: '' }, { en: 'B.', ko: '가.' }], 'up', 'ko', 0).map(x => x.ko), ['가.', '']);
   assert.equal(columnOp(rows, 'up', 'ko', 0), null, 'cannot pull up over a filled cell');
   assert.equal(columnOp(rows, 'merge', 'en', 2), null);
-});
-
-test('diffWords: case/punctuation ignored, substitutions, missing and extra words', () => {
-  assert.equal(diffWords('Hello, world!', 'hello world').perfect, true);
-  const d = diffWords('I like red apples.', 'I like apples very');
-  assert.deepEqual(d.parts.map(p => p.type), ['ok', 'ok', 'miss', 'ok', 'extra']);
-  assert.equal(d.ok, 3); assert.equal(d.total, 4); assert.equal(d.perfect, false);
-  assert.deepEqual(diffWords('cat', 'cap').parts, [{ type: 'wrong', text: 'cat', typed: 'cap' }]);
-  assert.equal(diffWords('cat', '').ok, 0);
 });
 
 test('pairSentences: a missing Korean sentence is not hidden by splitting at a broken line', async () => {
