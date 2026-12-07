@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { html, render, on, $, toast, skeleton, errorBox, icon, fmtDate } from '../ui.js';
 import { drafts, tabId } from '../drafts.js';
 import { pairSentences, parseMarkup, tokenize, splitSentences } from '../shared/passage.js';
-import { findIssues, columnOp, koSpell, spellCells, ltChunks, ltIssues, tidySpaces } from '../shared/editor-check.js';
+import { findIssues, columnOp, koSpell, spellCells, lintIssues, tidySpaces } from '../shared/editor-check.js';
 
 // Same limits as server/learn.js LIMITS.
 const IMPORT_LIMIT = 500, SENTENCE_LIMIT = 80;
@@ -43,6 +43,19 @@ if (mergeKeyGroups('{one} {two} {three}') !== '{one two three}') throw new Error
 // and first-time users could not tell what goes where. → side tool nav (home/insert/check/tidy/help), a sticky save bar,
 // undo/redo, compact one-line rows with a numbered column header, per-cell alignment tools and numbered steps.
 const HELP_KEY = 'ydm_editor_help_off';
+// 24(user decision): English spell/grammar check with Harper (Apache-2.0) compiled to WebAssembly, run in the browser —
+// no rate limit and the set text never leaves the device. Loaded from the CDN on the first check (~8MB compressed, then cached).
+const HARPER = 'https://cdn.jsdelivr.net/npm/harper.js@3.2.0/dist/';
+let harperPromise;
+function loadHarper() {
+  harperPromise ||= (async () => {
+    const [{ LocalLinter, Dialect }, { slimBinary }] = await Promise.all([import(`${HARPER}index.js`), import(`${HARPER}slimBinary.js`)]);
+    const linter = new LocalLinter({ binary: slimBinary, dialect: Dialect.American });
+    await linter.setup();
+    return linter;
+  })().catch(e => { harperPromise = null; throw e; });
+  return harperPromise;
+}
 const FIELD_NAMES = { term: '영어 단어', meaning: '뜻', example: '예문', exampleKo: '예문 해석', en: '영어', ko: '해석' };
 const blankRow = kind => (kind === 'passage' ? { en: '', ko: '' } : { term: '', meaning: '', example: '', exampleKo: '' });
 const nonEmpty = x => Object.entries(x).some(([k, v]) => k !== '_id' && typeof v === 'string' && v.trim());
@@ -168,7 +181,7 @@ export default {
       const flags = new Map();
       if (checking) for (const x of findIssues(kind, items)) flags.set(x.i, [...(flags.get(x.i) || []), x.msg]);
       spellFound = spellFound.filter(x => String(items[x.i]?.[x.field] || '').includes(x.bad));
-      spellFound.forEach((x, n) => flags.set(x.i, [...(flags.get(x.i) || []), html`${FIELD_NAMES[x.field]} ${/^(meaning|exampleKo|ko)$/.test(x.field) ? '맞춤법' : '철자'}: <b>${x.bad}</b>${x.fixes.length ? html` → ${x.fixes.map((f, k) => html`<button type="button" class="cell-act" data-spell-fix="${n}" data-k="${k}" title="${x.msg}">${f}</button>`)}` : html` <span class="muted">${x.msg}</span>`}`]));
+      spellFound.forEach((x, n) => flags.set(x.i, [...(flags.get(x.i) || []), html`${FIELD_NAMES[x.field]} ${/^(meaning|exampleKo|ko)$/.test(x.field) ? '맞춤법' : x.grammar ? '문법' : '철자'}: <b>${x.bad}</b>${x.fixes.length ? html` → ${x.fixes.map((f, k) => html`<button type="button" class="cell-act" data-spell-fix="${n}" data-k="${k}" title="${x.msg}">${f}</button>`)}` : html` <span class="muted">${x.msg}</span>`}`]));
       render(root, html`<div class="page editor-page">${draftBanner()}<h1 class="section__title">${setId ? '세트 수정' : '새 세트 만들기'}</h1>
       <div class="editor-layout">${sideNav()}
       <form class="editor-form stack" data-editor>${helpBox()}
@@ -222,26 +235,27 @@ export default {
       },
       // Browser spell check (red underlines; right-click for suggestions). Chrome only marks fields that were focused once,
       // so visit every field without scrolling, then put focus back.
-      // 24(user report: nothing visible happened — it only relied on browser underlines): English goes to the public
-      // LanguageTool API (spelling + grammar), Korean is checked against a list of common misspellings (shared/editor-check.js).
+      // 24(user report: nothing visible happened — it only relied on browser underlines): English goes through Harper
+      // (spelling + grammar, in the browser), Korean is checked against a list of common misspellings (shared/editor-check.js).
       spell: async () => {
         if (spelling) return;
         const cells = spellCells(kind, items);
         if (!cells.length) { toast('검사할 내용이 없어요.', 'info'); return; }
-        spelling = true; toast('철자·맞춤법을 검사하고 있어요…', 'info');
+        spelling = true; toast(harperPromise ? '철자·맞춤법을 검사하고 있어요…' : '철자 검사기를 불러오고 있어요. 처음 한 번만 조금 걸려요…', 'info');
         const found = cells.filter(c => c.lang === 'ko').flatMap(c => koSpell(c.text).map(x => ({ i: c.i, field: c.field, ...x, msg: '맞춤법' })));
         let failed = false;
-        for (const chunk of ltChunks(cells)) {
-          try {
-            const res = await fetch('https://api.languagetool.org/v2/check', { method: 'POST', body: new URLSearchParams({ language: 'en-US', text: chunk.text }) });
-            if (!res.ok) throw new Error(String(res.status));
-            found.push(...ltIssues(chunk, (await res.json()).matches));
-          } catch { failed = true; }
-        }
+        try {
+          const linter = await loadHarper();
+          for (const c of cells) {
+            if (c.lang !== 'en') continue;
+            const lints = (await linter.lint(c.text, { language: 'plaintext' })).map(l => ({ start: l.span().start, end: l.span().end, kind: l.lint_kind(), message: l.message(), fixes: l.suggestions().map(x => x.get_replacement_text()) }));
+            found.push(...lintIssues(c, lints));
+          }
+        } catch { failed = true; }
         spelling = false;
         if (!ctx.isCurrent()) return;
         spellFound = found.sort((a, b) => a.i - b.i); draw();
-        if (failed) toast('영어 철자 검사 서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'bad');
+        if (failed) toast('영어 철자 검사기를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.', 'bad');
         if (!found.length) { if (!failed) toast('틀린 철자·맞춤법을 찾지 못했어요.', 'ok'); return; }
         toast(`철자·맞춤법 확인할 곳 ${found.length}개를 표시했어요. 제안 단어를 누르면 바로 바뀌어요.`, 'info'); jumpTo(found[0].i);
       },
