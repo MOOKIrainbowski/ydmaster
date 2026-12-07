@@ -1561,16 +1561,6 @@ button.topbar__help { padding: 0; border: 0; background: none; font: inherit; cu
 .dict__toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
 .dict__play { justify-content: center; }
 .dict__hint { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; text-align: center; }
-.dict__letters { margin: 0; color: var(--text-2); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .08em; text-align: center; }
-.dict__form { display: grid; gap: 12px; }
-.dict__form .input { font-size: 18px; }
-.dict__result { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r-md); }
-.dict__result.is-ok { background: var(--ok-soft); } .dict__result.is-bad { background: var(--bad-soft); }
-.dict__verdict { margin: 0; font-size: 18px; font-weight: 800; } .is-ok > .dict__verdict { color: var(--ok); } .is-bad > .dict__verdict { color: var(--bad); }
-.dict__diff, .dict__answer { margin: 0; font-size: 17px; line-height: 1.9; }
-.dw del { color: var(--bad); text-decoration-thickness: 2px; } .dw ins { color: var(--ok); font-weight: 800; text-decoration: none; }
-.dw--miss ins { padding: 0 4px; border-bottom: 2px dashed var(--ok); }
-.dw--ok { color: var(--text); }
 .btn--icon.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 
 /* 22: copy mode (필사) — letters turn green/red as they are typed */
@@ -1587,6 +1577,11 @@ button.topbar__help { padding: 0; border: 0; background: none; font: inherit; cu
 .copy__input { font-size: 20px; letter-spacing: .01em; }
 .copy__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .copy__reps .seg__opt > span { min-height: 34px; }
+
+/* 24: dictation — answer letters wait blurred in grey and fill in black as they are typed correctly */
+.dict__card .cw--ok { color: var(--text); }
+.dict__card .cw--mask { color: transparent; text-shadow: 0 0 10px var(--text-3); user-select: none; }
+.dict__card .cw--mask.cw--cur { box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* 23: sign-up survey (welcome) */
 .welcome { display: grid; min-height: calc(var(--vh) - 60px); place-items: center; }
