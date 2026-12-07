@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { html, render, on, $, toast, skeleton, errorBox, icon, fmtDate } from '../ui.js';
 import { drafts, tabId } from '../drafts.js';
 import { pairSentences, parseMarkup, tokenize, splitSentences } from '../shared/passage.js';
-import { findIssues, columnOp } from '../shared/editor-check.js';
+import { findIssues, columnOp, koSpell, spellCells, ltChunks, ltIssues, tidySpaces } from '../shared/editor-check.js';
 
 // Same limits as server/learn.js LIMITS.
 const IMPORT_LIMIT = 500, SENTENCE_LIMIT = 80;
@@ -43,6 +43,7 @@ if (mergeKeyGroups('{one} {two} {three}') !== '{one two three}') throw new Error
 // and first-time users could not tell what goes where. → side tool nav (home/insert/check/tidy/help), a sticky save bar,
 // undo/redo, compact one-line rows with a numbered column header, per-cell alignment tools and numbered steps.
 const HELP_KEY = 'ydm_editor_help_off';
+const FIELD_NAMES = { term: '영어 단어', meaning: '뜻', example: '예문', exampleKo: '예문 해석', en: '영어', ko: '해석' };
 const blankRow = kind => (kind === 'passage' ? { en: '', ko: '' } : { term: '', meaning: '', example: '', exampleKo: '' });
 const nonEmpty = x => Object.entries(x).some(([k, v]) => k !== '_id' && typeof v === 'string' && v.trim());
 
@@ -56,6 +57,8 @@ export default {
     let baseUpdatedAt = null, pendingDraft = null, lastSaved = '', adoptFrom = null;
     // 21: undo/redo history (whole-editor snapshots) · issue highlight mode · help box
     let past = [], future = [], lastTyping = 0, checking = false;
+    // 24: spell-check findings [{ i, field, bad, fixes, msg }]; shown until the cell no longer contains the word
+    let spellFound = [], spelling = false;
     let helpOpen = (() => { try { return localStorage.getItem(HELP_KEY) !== '1'; } catch { return true; } })();
     const snapshot = () => ({ kind, title, description, visibility, tags, items, passageSource, enPaste, koPaste, baseUpdatedAt });
     const hasContent = d => d && (String(d.title || '').trim() || (d.items || []).some(x => Object.values(x).some(v => typeof v === 'string' && v.trim())) || String(d.enPaste || '').trim());
@@ -164,6 +167,8 @@ export default {
       const passage = kind === 'passage';
       const flags = new Map();
       if (checking) for (const x of findIssues(kind, items)) flags.set(x.i, [...(flags.get(x.i) || []), x.msg]);
+      spellFound = spellFound.filter(x => String(items[x.i]?.[x.field] || '').includes(x.bad));
+      spellFound.forEach((x, n) => flags.set(x.i, [...(flags.get(x.i) || []), html`${FIELD_NAMES[x.field]} ${/^(meaning|exampleKo|ko)$/.test(x.field) ? '맞춤법' : '철자'}: <b>${x.bad}</b>${x.fixes.length ? html` → ${x.fixes.map((f, k) => html`<button type="button" class="cell-act" data-spell-fix="${n}" data-k="${k}" title="${x.msg}">${f}</button>`)}` : html` <span class="muted">${x.msg}</span>`}`]));
       render(root, html`<div class="page editor-page">${draftBanner()}<h1 class="section__title">${setId ? '세트 수정' : '새 세트 만들기'}</h1>
       <div class="editor-layout">${sideNav()}
       <form class="editor-form stack" data-editor>${helpBox()}
@@ -217,17 +222,35 @@ export default {
       },
       // Browser spell check (red underlines; right-click for suggestions). Chrome only marks fields that were focused once,
       // so visit every field without scrolling, then put focus back.
-      spell: () => {
-        const back = document.activeElement;
-        root.querySelectorAll('[data-field], input[name="title"], textarea[name="description"]').forEach(el => el.focus({ preventScroll: true }));
-        if (back && back !== document.body) back.focus({ preventScroll: true }); else document.activeElement?.blur();
-        toast('틀린 철자에 빨간 밑줄을 표시했어요. 밑줄 단어를 오른쪽 클릭(휴대폰은 길게 누르기)하면 고칠 단어를 고를 수 있어요.', 'info');
+      // 24(user report: nothing visible happened — it only relied on browser underlines): English goes to the public
+      // LanguageTool API (spelling + grammar), Korean is checked against a list of common misspellings (shared/editor-check.js).
+      spell: async () => {
+        if (spelling) return;
+        const cells = spellCells(kind, items);
+        if (!cells.length) { toast('검사할 내용이 없어요.', 'info'); return; }
+        spelling = true; toast('철자·맞춤법을 검사하고 있어요…', 'info');
+        const found = cells.filter(c => c.lang === 'ko').flatMap(c => koSpell(c.text).map(x => ({ i: c.i, field: c.field, ...x, msg: '맞춤법' })));
+        let failed = false;
+        for (const chunk of ltChunks(cells)) {
+          try {
+            const res = await fetch('https://api.languagetool.org/v2/check', { method: 'POST', body: new URLSearchParams({ language: 'en-US', text: chunk.text }) });
+            if (!res.ok) throw new Error(String(res.status));
+            found.push(...ltIssues(chunk, (await res.json()).matches));
+          } catch { failed = true; }
+        }
+        spelling = false;
+        if (!ctx.isCurrent()) return;
+        spellFound = found.sort((a, b) => a.i - b.i); draw();
+        if (failed) toast('영어 철자 검사 서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'bad');
+        if (!found.length) { if (!failed) toast('틀린 철자·맞춤법을 찾지 못했어요.', 'ok'); return; }
+        toast(`철자·맞춤법 확인할 곳 ${found.length}개를 표시했어요. 제안 단어를 누르면 바로 바뀌어요.`, 'info'); jumpTo(found[0].i);
       },
       trim: () => {
-        remember();
-        const tidy = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v);
-        items = items.map(x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])));
-        title = tidy(title); dirty = true; draw(); toast('겹친 띄어쓰기와 줄바꿈을 정리했어요.', 'ok');
+        const before = capture();
+        items = items.map(x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidySpaces(v)])));
+        title = tidySpaces(title); description = tidySpaces(description, true); enPaste = tidySpaces(enPaste, true); koPaste = tidySpaces(koPaste, true);
+        if (capture() === before) { toast('정리할 공백이 없어요.', 'info'); return; }
+        past.push(before); future = []; lastTyping = 0; dirty = true; draw(); toast('겹친 띄어쓰기, 문장부호 앞 공백, 빈 줄을 정리했어요. 되돌리려면 Ctrl+Z', 'ok');
       },
       empty: () => {
         const keep = items.filter(nonEmpty), n = items.length - keep.length;
@@ -294,6 +317,11 @@ export default {
         remember();
         const { i, start, end } = selectedWord, source = items[i].en, answer = source.slice(start, end);
         items[i].en = source.slice(0, start) + `[${answer}|${distractor}]` + source.slice(end); dirty = true; selectedWord = null; draw();
+      }),
+      on(root, 'click', '[data-spell-fix]', (_e, el) => {
+        const x = spellFound[Number(el.dataset.spellFix)];
+        if (!x) return;
+        remember(); items[x.i][x.field] = String(items[x.i][x.field]).replace(x.bad, x.fixes[Number(el.dataset.k)] ?? x.bad); dirty = true; draw(); jumpTo(x.i);
       }),
       on(root, 'click', '[data-clear-word]', () => { selectedWord = null; draw(); }),
       on(root, 'click', '[data-bulk]', () => { const text = $('[data-editor]', root).elements.namedItem('bulk').value.trim(); if (!text) return; if (new Blob([text]).size > 1_000_000) { toast('한 번에 가져올 수 있는 텍스트는 1MB까지예요.', 'bad'); return; } const rows = text.includes('\t') ? text.split(/\r?\n/).map(line => line.split('\t')) : parseCSV(text); const base = items.filter(nonEmpty); if (base.length + rows.length > IMPORT_LIMIT) { toast(`단어는 한 세트에 최대 ${IMPORT_LIMIT}개까지예요.`, 'bad'); return; } remember(); items = [...base, ...rows.map(r => ({ term: r[0]?.trim() || '', meaning: r[1]?.trim() || '', example: r[2]?.trim() || '', exampleKo: r[3]?.trim() || '' }))]; dirty = true; checking = true; draw(); toast(`${rows.length}개 줄을 추가했어요.`, 'ok'); }),
