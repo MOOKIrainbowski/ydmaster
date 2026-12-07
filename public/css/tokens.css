@@ -72,6 +72,10 @@
   --glass-card: rgb(255 255 255 / 56%);
   --glass-card-strong: rgb(255 255 255 / 80%);
   --glass-card-hover: rgb(255 255 255 / 68%);
+  /* 25(user request): pop-ups are white liquid glass over a light haze, not white-on-dark (which read as grey) */
+  --modal-scrim: rgb(253 242 248 / 46%);
+  --modal-bg: linear-gradient(160deg, rgb(255 255 255 / 97%) 0%, rgb(255 255 255 / 86%) 55%, rgb(250 245 255 / 90%) 100%);
+  --modal-solid: linear-gradient(160deg, #FFFFFF 0%, #FFFCFD 55%, #FBF8FF 100%); /* phones: no blur, so no see-through */
   --glass-blur-card: blur(22px) saturate(180%);
   --glass-edge: linear-gradient(140deg, rgb(255 255 255 / 95%) 0%, rgb(255 255 255 / 25%) 38%, rgb(253 164 175 / 45%) 72%, rgb(196 181 253 / 80%) 100%);
   --glass-inner: inset 0 1px 0 rgb(255 255 255 / 80%), inset 0 -10px 24px -18px rgb(124 58 237 / 18%);
@@ -142,6 +146,7 @@
     --glass-shadow: 0 10px 40px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 8%);
     --glass-fallback: rgb(22 14 31 / 96%);
     --glass-card: rgb(36 22 50 / 50%); --glass-card-strong: rgb(30 19 42 / 82%); --glass-card-hover: rgb(44 27 61 / 58%);
+  --modal-scrim: rgb(17 10 24 / 45%); --modal-bg: var(--glass-card-strong); --modal-solid: var(--glass-fallback);
     --glass-edge: linear-gradient(140deg, rgb(255 255 255 / 26%) 0%, rgb(255 255 255 / 5%) 38%, rgb(251 113 133 / 22%) 72%, rgb(167 139 250 / 38%) 100%);
     --glass-inner: inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 -12px 28px -18px rgb(192 38 211 / 30%);
     --glass-depth: 0 2px 6px rgb(0 0 0 / 30%), 0 16px 40px -8px rgb(0 0 0 / 50%), 0 8px 24px -10px rgb(124 58 237 / 35%);
@@ -173,6 +178,7 @@
   --glass-shadow: 0 10px 40px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 8%);
   --glass-fallback: rgb(22 14 31 / 96%);
   --glass-card: rgb(36 22 50 / 50%); --glass-card-strong: rgb(30 19 42 / 82%); --glass-card-hover: rgb(44 27 61 / 58%);
+  --modal-scrim: rgb(17 10 24 / 45%); --modal-bg: var(--glass-card-strong); --modal-solid: var(--glass-fallback);
   --glass-edge: linear-gradient(140deg, rgb(255 255 255 / 26%) 0%, rgb(255 255 255 / 5%) 38%, rgb(251 113 133 / 22%) 72%, rgb(167 139 250 / 38%) 100%);
   --glass-inner: inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 -12px 28px -18px rgb(192 38 211 / 30%);
   --glass-depth: 0 2px 6px rgb(0 0 0 / 30%), 0 16px 40px -8px rgb(0 0 0 / 50%), 0 8px 24px -10px rgb(124 58 237 / 35%);

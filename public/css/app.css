@@ -717,7 +717,7 @@ html { zoom: var(--z, 1); } /* 14: 글자 크기 설정 × 화면 맞춤 배율(
 html[data-spacing="wide"] body, html[data-spacing="wide"] :is(p, li, dd, .passage, .g-step__body) { line-height: 1.95; letter-spacing: .01em; }
 html[data-spacing="wide"] .stack { gap: calc(var(--space-4) * 1.25); }
 /* 고대비: 흐린 글자·테두리 진하게, 유리 면은 불투명하게 */
-html[data-contrast="on"] { --text-2: color-mix(in srgb, var(--text) 88%, var(--bg)); --text-3: color-mix(in srgb, var(--text) 72%, var(--bg)); --border: color-mix(in srgb, var(--text) 38%, transparent); --border-strong: color-mix(in srgb, var(--text) 60%, transparent); --glass-card: var(--surface); --glass-card-strong: var(--surface); --glass-bg-strong: var(--surface); }
+html[data-contrast="on"] { --text-2: color-mix(in srgb, var(--text) 88%, var(--bg)); --text-3: color-mix(in srgb, var(--text) 72%, var(--bg)); --border: color-mix(in srgb, var(--text) 38%, transparent); --border-strong: color-mix(in srgb, var(--text) 60%, transparent); --glass-card: var(--surface); --glass-card-strong: var(--surface); --glass-bg-strong: var(--surface); --modal-scrim: rgb(17 10 24 / 45%); --modal-bg: var(--surface); }
 html[data-contrast="on"] :is(.card, .set-card, .bento__cell, .quest, .ach, .input, .select, .btn--ghost, .tabs) { border: 1px solid var(--border-strong) !important; }
 html[data-contrast="on"] :focus-visible { outline-width: 4px; }
 /* 링크 밑줄 항상(버튼·카드 모양 링크는 제외) */
@@ -1340,7 +1340,7 @@ html[data-motion="reduce"] :is(.mascot__bubble, .mascot__drip, .mascot__gloss) {
    끝없이 도는 장식 애니메이션은 멈추고, 눌렀을 때의 반응 애니메이션만 남긴다. */
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {
   /* :not(#_) 는 테마(:root[data-theme]) 보다 우선하게 하는 장치 — 값은 각 테마의 변수를 그대로 참조 */
-  :root:not(#_) { --glass-blur: none; --glass-blur-card: none; --glass-bg: var(--glass-fallback); --glass-bg-strong: var(--glass-fallback); --glass-card: var(--glass-card-strong); --glass-card-hover: var(--glass-card-strong); }
+  :root:not(#_) { --glass-blur: none; --glass-blur-card: none; --glass-bg: var(--glass-fallback); --glass-bg-strong: var(--glass-fallback); --glass-card: var(--glass-card-strong); --glass-card-hover: var(--glass-card-strong); --modal-bg: var(--modal-solid); }
   .aurora i:nth-child(n) { filter: none; animation: none; will-change: auto; } /* :nth-child(n) = 개별 원 규칙보다 우선 */
   .aurora::after { display: none; }
   :is(.modal-backdrop, .fun__bubble, .play__foot, .notif-panel, .gram-tip, .loader-overlay) { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1382,6 +1382,10 @@ button.topbar__link, button.tabbar__item { border: 0; background: none; font: in
 /* ── 창(모달) 윤곽선: 내용이 길어 창 안에서 스크롤하면 유리 테두리(::after)가 함께 밀려 올라가 안쪽 박스와 겹쳤다 → 진짜 테두리로 ── */
 .modal::after { display: none !important; }
 .modal { border: 1px solid var(--glass-border) !important; }
+/* 25: pop-up surface = --modal-bg (white liquid glass in light theme; solid surface with high contrast).
+   .modal-backdrop .modal outranks the shared :is(...) glass rule, whose specificity is that of .stat-row > div */
+.modal-backdrop { background: var(--modal-scrim); }
+.modal-backdrop .modal { background: var(--modal-bg); box-shadow: var(--glass-inner), 0 2px 6px rgb(30 16 41 / 6%), 0 30px 70px -18px rgb(124 58 237 / 30%), 0 12px 30px -12px rgb(225 29 72 / 14%); }
 .start .set-bar.start__count { padding: 0; border-top: 0; }
 
 /* ── 화질(글자 흐려짐) ──
@@ -1595,8 +1599,15 @@ button.topbar__help { padding: 0; border: 0; background: none; font: inherit; cu
 .welcome__title { margin: 0; font-size: clamp(24px, 4vw, 32px); }
 .welcome__lead { margin: 0; }
 .welcome__form { width: 100%; text-align: left; }
-.welcome__q { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
-.welcome__q legend { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 17px; font-weight: 800; }
-.welcome__opts .seg__opt { flex: 0 1 auto; min-width: 88px; }
-.welcome__actions { justify-content: center; margin-top: 8px; }
+.welcome__form.stack { gap: 0; }
+/* 25(user request): even 3-column option cards, short rows centered, clear spacing between questions */
+.welcome__q { display: grid; margin: 0; padding: 22px 0; border: 0; border-top: 1px solid var(--border); }
+.welcome__q:first-child { padding-top: 6px; border-top: 0; }
+.welcome__q legend { display: flex; float: left; width: 100%; align-items: center; gap: 10px; margin: 0 0 14px; padding: 0; font-size: 17px; font-weight: 800; }
+.welcome__opts { display: flex; clear: both; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.welcome__opts .seg__opt { flex: 0 0 calc((100% - 20px) / 3); min-width: 0; }
+.welcome__opts .seg__opt > span { position: relative; min-height: 54px; padding: 8px 28px; border-radius: var(--r-md); box-shadow: 0 2px 0 var(--edge-neutral); font-size: 15px; line-height: 1.3; }
+.welcome__opts .seg__opt input:checked + span { background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), 0 2px 0 var(--accent); }
+.welcome__opts .seg__opt input:checked + span::after { position: absolute; top: 50%; right: 10px; display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: var(--grad-brand); color: #fff; content: "✓"; font-size: 11px; font-weight: 900; transform: translateY(-50%); }
+.welcome__actions { justify-content: center; margin-top: 4px; padding-top: 22px; border-top: 1px solid var(--border); }
 .welcome__sets { width: 100%; text-align: left; }
