@@ -91,31 +91,17 @@ export function spellCells(kind, items) {
   return out;
 }
 
-// Join English cells into LanguageTool requests (≤ max chars each, the public API takes 20KB) and remember offsets.
-export function ltChunks(cells, max = 15000) {
-  const chunks = []; let cur = null;
-  for (const c of cells) {
-    if (c.lang !== 'en') continue;
-    if (!cur || cur.text.length + c.text.length + 2 > max) chunks.push(cur = { text: '', parts: [] });
-    if (cur.text) cur.text += '\n\n';
-    cur.parts.push({ ...c, at: cur.text.length });
-    cur.text += c.text;
-  }
-  return chunks;
-}
-
-// LanguageTool matches → [{ i, field, bad, fixes (≤ 3 suggestions), msg }]. Single words (vocab terms) keep only misspellings;
-// style, typography and sentence-case rules are dropped (the whitespace tool covers spacing).
-export function ltIssues(chunk, matches) {
-  const out = [];
-  for (const m of matches || []) {
-    const p = chunk.parts.findLast(x => x.at <= m.offset);
-    if (!p || m.offset + m.length > p.at + p.text.length) continue;
-    const type = m.rule?.issueType, single = !/\s/.test(p.text);
-    if (single ? type !== 'misspelling' : !['misspelling', 'grammar'].includes(type)) continue;
-    if (/UPPERCASE_SENTENCE_START|PUNCTUATION_PARAGRAPH_END|WHITESPACE/.test(m.rule?.id || '')) continue;
-    const bad = chunk.text.slice(m.offset, m.offset + m.length), fixes = (m.replacements || []).slice(0, 3).map(r => r.value);
-    if (bad) out.push({ i: p.i, field: p.field, bad, fixes, msg: m.message || '' });
+// 24(user decision: Harper instead of the rate-limited LanguageTool API): Harper lints run in the browser.
+// lints: [{ start, end, kind, message, fixes }] with spans in characters of cell.text → [{ i, field, bad, fixes (≤ 3), msg }].
+// Single words (vocab terms) keep only spelling; style, capitalization and punctuation kinds are dropped
+// (vocab examples are often fragments, and the whitespace tool covers spacing).
+const SENTENCE_KINDS = new Set(['Spelling', 'Typo', 'Grammar', 'Agreement', 'Malapropism', 'Eggcorn', 'WordOrder', 'Repetition', 'BoundaryError', 'Nonstandard', 'Usage']);
+export function lintIssues(cell, lints) {
+  const chars = [...cell.text], single = !/\s/.test(cell.text), out = [];
+  for (const l of lints || []) {
+    if (single ? !['Spelling', 'Typo'].includes(l.kind) : !SENTENCE_KINDS.has(l.kind)) continue;
+    const bad = chars.slice(l.start, l.end).join('');
+    if (bad.trim()) out.push({ i: cell.i, field: cell.field, bad, fixes: (l.fixes || []).filter(f => f && f !== bad).slice(0, 3), msg: l.message || '', grammar: !['Spelling', 'Typo'].includes(l.kind) });
   }
   return out;
 }
